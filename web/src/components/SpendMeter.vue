@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { formatMoney, PRICING, type Currency } from '../data/pricing';
 import type { CostTotals, TripEvent } from '../engine/simulator';
 import SpendChart, { type SpendPoint } from './SpendChart.vue';
 
@@ -8,7 +9,7 @@ const props = defineProps<{
   protectedTotals: CostTotals;
   savedUsd: number;
   savedZar: number;
-  currency: 'USD' | 'ZAR';
+  currency: Currency;
   tripped: boolean;
   tripEvent?: TripEvent;
   blockedCalls: number;
@@ -16,12 +17,14 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  (e: 'set-currency', value: 'USD' | 'ZAR'): void;
+  (e: 'set-currency', value: Currency): void;
 }>();
 
-function fmt(usd: number, zar: number): string {
-  return props.currency === 'USD' ? `$${usd.toFixed(4)}` : `R${zar.toFixed(2)}`;
+function fmt(usd: number): string {
+  return formatMoney(usd, props.currency);
 }
+
+const fxRateLabel = computed(() => PRICING.usd_to_zar_snapshot.toFixed(2));
 
 const savedPct = computed(() => {
   if (props.unguarded.usd <= 0 || props.savedUsd <= 0) return null;
@@ -46,36 +49,39 @@ const savedPct = computed(() => {
         </span>
       </div>
 
-      <div class="segmented" role="group" aria-label="Display currency">
-        <button
-          type="button"
-          class="seg-btn"
-          :class="{ active: currency === 'USD' }"
-          @click="emit('set-currency', 'USD')"
-        >
-          USD
-        </button>
-        <button
-          type="button"
-          class="seg-btn"
-          :class="{ active: currency === 'ZAR' }"
-          @click="emit('set-currency', 'ZAR')"
-        >
-          ZAR
-        </button>
+      <div class="currency-group">
+        <div class="segmented" role="group" aria-label="Display currency">
+          <button
+            type="button"
+            class="seg-btn"
+            :class="{ active: currency === 'ZAR' }"
+            @click="emit('set-currency', 'ZAR')"
+          >
+            ZAR
+          </button>
+          <button
+            type="button"
+            class="seg-btn"
+            :class="{ active: currency === 'USD' }"
+            @click="emit('set-currency', 'USD')"
+          >
+            USD
+          </button>
+        </div>
+        <span class="fx-note mono">Converted at R{{ fxRateLabel }} / $1 USD</span>
       </div>
     </div>
 
     <div class="cards">
       <div class="card unguarded">
         <span class="label">Unguarded Spend</span>
-        <strong class="value mono">{{ fmt(unguarded.usd, unguarded.zar) }}</strong>
+        <strong class="value mono">{{ fmt(unguarded.usd) }}</strong>
         <span class="sub mono">{{ unguarded.calls }} calls simulated</span>
       </div>
 
       <div class="card protected">
         <span class="label">Protected Spend</span>
-        <strong class="value mono">{{ fmt(protectedTotals.usd, protectedTotals.zar) }}</strong>
+        <strong class="value mono">{{ fmt(protectedTotals.usd) }}</strong>
         <span class="sub mono">{{ protectedTotals.calls }} calls allowed</span>
       </div>
 
@@ -84,7 +90,7 @@ const savedPct = computed(() => {
           <span class="label">Total Saved</span>
           <span v-if="savedPct" class="pct-pill mono">{{ savedPct }}</span>
         </div>
-        <strong class="value mono">{{ fmt(savedUsd, savedZar) }}</strong>
+        <strong class="value mono">{{ fmt(savedUsd) }}</strong>
         <span class="sub mono">
           {{ blockedCalls > 0 ? `${blockedCalls} runaway calls blocked` : 'Standing by' }}
         </span>
@@ -175,6 +181,17 @@ const savedPct = computed(() => {
   font-weight: 600;
   color: var(--coral);
   letter-spacing: 0;
+}
+.currency-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+}
+.fx-note {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  white-space: nowrap;
 }
 .segmented {
   display: inline-flex;

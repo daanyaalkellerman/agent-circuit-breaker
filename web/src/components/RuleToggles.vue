@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { BreakerRules } from '../data/pricing';
+import { formatMoney, type BreakerRules, type Currency } from '../data/pricing';
 
 export interface RuleToggleState {
   loop: boolean;
@@ -12,6 +12,7 @@ export interface RuleToggleState {
 const props = defineProps<{
   rules: BreakerRules;
   enabled: RuleToggleState;
+  currency: Currency;
 }>();
 
 const emit = defineEmits<{
@@ -74,6 +75,12 @@ const ruleDefs: RuleDef[] = [
   },
 ];
 
+function moneyEquivalent(def: RuleDef): string | null {
+  if (!def.prefix || props.currency !== 'ZAR') return null;
+  const zar = formatMoney(props.rules[def.ruleKey], 'ZAR');
+  return def.ruleKey === 'max_single_call_usd' ? `≈ ${zar} / call` : `≈ ${zar}`;
+}
+
 function toggle(key: keyof RuleToggleState) {
   emit('update:enabled', { ...props.enabled, [key]: !props.enabled[key] });
 }
@@ -111,10 +118,13 @@ function setRule(key: keyof BreakerRules, raw: string) {
 
         <div class="rule-text">
           <span class="rule-name">{{ def.name }}</span>
-          <span class="rule-field mono">{{ def.hint }}</span>
+          <span class="rule-field mono">
+            {{ def.hint }}
+            <span v-if="moneyEquivalent(def)" class="zar-eq">{{ moneyEquivalent(def) }}</span>
+          </span>
         </div>
 
-        <div class="num-wrap">
+        <div class="num-wrap" :title="def.prefix ? 'Stored in USD for breaker-policy.json' : undefined">
           <span v-if="def.prefix" class="prefix mono">{{ def.prefix }}</span>
           <input
             class="num-input mono"
@@ -244,6 +254,12 @@ function setRule(key: keyof BreakerRules, raw: string) {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.zar-eq {
+  display: block;
+  margin-top: 0.08rem;
+  color: var(--accent);
+  font-weight: 600;
 }
 .num-wrap {
   position: relative;

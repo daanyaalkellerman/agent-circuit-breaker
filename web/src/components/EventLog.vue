@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { formatMoney, type Currency } from '../data/pricing';
 import type { TripEvent } from '../engine/simulator';
 
 export interface TickLogRow {
@@ -15,7 +16,12 @@ export interface TickLogRow {
 const props = defineProps<{
   rows: TickLogRow[];
   tripEvents: TripEvent[];
+  currency: Currency;
 }>();
+
+function fmt(usd: number): string {
+  return formatMoney(usd, props.currency);
+}
 
 const visibleRows = computed(() => props.rows.slice(-40));
 const tripTickSet = computed(() => new Set(props.tripEvents.map((e) => e.tick)));
@@ -78,11 +84,11 @@ function badgeClass(row: TickLogRow): string {
             </td>
             <td class="mono right cost-cell">
               <template v-if="isTripRow(row) || isBlockedRow(row)">
-                <span class="avoided">${{ row.call_usd.toFixed(4) }}</span>
-                <span class="billed">$0.00</span>
+                <span class="avoided">{{ fmt(row.call_usd) }}</span>
+                <span class="billed">{{ fmt(0) }}</span>
               </template>
               <template v-else>
-                ${{ row.call_usd.toFixed(4) }}
+                {{ fmt(row.call_usd) }}
               </template>
             </td>
             <td class="state-cell">

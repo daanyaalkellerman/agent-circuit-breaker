@@ -9,6 +9,7 @@ import {
   PRICING,
   SCENARIOS,
   type BreakerRules,
+  type Currency,
   type Scenario,
   type ScenarioId,
   type ScenarioTickTemplate,
@@ -26,7 +27,7 @@ const activeScenarioId = ref<ScenarioId>(
 );
 const running = ref(false);
 const speed = ref<1 | 2 | 4>(1);
-const currency = ref<'USD' | 'ZAR'>('USD');
+const currency = ref<Currency>('ZAR');
 
 const rules = ref<BreakerRules>({
   max_rpm: 30,
@@ -180,7 +181,7 @@ function cycleSpeed() {
   speed.value = speed.value === 1 ? 2 : speed.value === 2 ? 4 : 1;
 }
 
-function setCurrency(next: 'USD' | 'ZAR') {
+function setCurrency(next: Currency) {
   currency.value = next;
 }
 
@@ -259,11 +260,11 @@ function downloadPolicy() {
           @set-currency="setCurrency"
         />
 
-        <EventLog :rows="logRows" :trip-events="simState.trip_events" />
+        <EventLog :rows="logRows" :trip-events="simState.trip_events" :currency="currency" />
       </div>
 
       <div class="side-col">
-        <RuleToggles v-model:rules="rules" v-model:enabled="enabled" />
+        <RuleToggles v-model:rules="rules" v-model:enabled="enabled" :currency="currency" />
       </div>
     </div>
   </main>

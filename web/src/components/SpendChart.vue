@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { formatMoney, type Currency } from '../data/pricing';
 
 export interface SpendPoint {
   tick: number;
@@ -11,32 +12,35 @@ export interface SpendPoint {
 
 const props = defineProps<{
   points: SpendPoint[];
-  currency: 'USD' | 'ZAR';
+  currency: Currency;
   tripTick: number | null;
   tripReason?: string;
 }>();
 
 const W = 640;
 const H = 180;
-const PAD = { top: 18, right: 16, bottom: 26, left: 56 };
+const PAD = { top: 18, right: 16, bottom: 26, left: 68 };
 const innerW = W - PAD.left - PAD.right;
 const innerH = H - PAD.top - PAD.bottom;
 
 const symbol = computed(() => (props.currency === 'USD' ? '$' : 'R'));
 
-function getUnguarded(p: SpendPoint): number {
-  return props.currency === 'USD' ? p.unguardedUsd : p.unguardedZar;
+function getUnguardedUsd(p: SpendPoint): number {
+  return p.unguardedUsd;
 }
 
-function getProtected(p: SpendPoint): number {
-  return props.currency === 'USD' ? p.protectedUsd : p.protectedZar;
+function getProtectedUsd(p: SpendPoint): number {
+  return p.protectedUsd;
 }
 
 const maxTick = computed(() => Math.max(10, props.points[props.points.length - 1]?.tick ?? 10));
 
 const maxVal = computed(() => {
   if (props.points.length === 0) return 1;
-  const peak = props.points.reduce((acc, p) => Math.max(acc, getUnguarded(p), getProtected(p)), 0);
+  const peak = props.points.reduce(
+    (acc, p) => Math.max(acc, getUnguardedUsd(p), getProtectedUsd(p)),
+    0,
+  );
   return peak > 0 ? peak * 1.12 : 1;
 });
 
@@ -51,14 +55,14 @@ function yFor(val: number): number {
 const unguardedPath = computed(() => {
   if (props.points.length === 0) return '';
   const start = `M ${xFor(0).toFixed(1)} ${yFor(0).toFixed(1)}`;
-  const rest = props.points.map((p) => `L ${xFor(p.tick).toFixed(1)} ${yFor(getUnguarded(p)).toFixed(1)}`);
+  const rest = props.points.map((p) => `L ${xFor(p.tick).toFixed(1)} ${yFor(getUnguardedUsd(p)).toFixed(1)}`);
   return [start, ...rest].join(' ');
 });
 
 const protectedPath = computed(() => {
   if (props.points.length === 0) return '';
   const start = `M ${xFor(0).toFixed(1)} ${yFor(0).toFixed(1)}`;
-  const rest = props.points.map((p) => `L ${xFor(p.tick).toFixed(1)} ${yFor(getProtected(p)).toFixed(1)}`);
+  const rest = props.points.map((p) => `L ${xFor(p.tick).toFixed(1)} ${yFor(getProtectedUsd(p)).toFixed(1)}`);
   return [start, ...rest].join(' ');
 });
 
@@ -66,30 +70,29 @@ const savedAreaPath = computed(() => {
   if (props.points.length === 0) return '';
   const top = [
     `M ${xFor(0).toFixed(1)} ${yFor(0).toFixed(1)}`,
-    ...props.points.map((p) => `L ${xFor(p.tick).toFixed(1)} ${yFor(getUnguarded(p)).toFixed(1)}`),
+    ...props.points.map((p) => `L ${xFor(p.tick).toFixed(1)} ${yFor(getUnguardedUsd(p)).toFixed(1)}`),
   ];
   const bottom = [
     ...[...props.points]
       .reverse()
-      .map((p) => `L ${xFor(p.tick).toFixed(1)} ${yFor(getProtected(p)).toFixed(1)}`),
+      .map((p) => `L ${xFor(p.tick).toFixed(1)} ${yFor(getProtectedUsd(p)).toFixed(1)}`),
     `L ${xFor(0).toFixed(1)} ${yFor(0).toFixed(1)} Z`,
   ];
   return [...top, ...bottom].join(' ');
+});
+
+const latestSavedLabel = computed(() => {
+  const last = props.points[props.points.length - 1];
+  if (!last) return null;
+  const saved = Math.max(0, last.unguardedUsd - last.protectedUsd);
+  return saved > 0 ? formatMoney(saved, props.currency) : null;
 });
 
 const yTicks = computed(() => {
   const top = maxVal.value;
   return [0, 0.5, 1].map((ratio) => {
     const val = top * ratio;
-    const label =
-      props.currency === 'USD'
-        ? val >= 10
-          ? `$${val.toFixed(0)}`
-          : `$${val.toFixed(2)}`
-        : val >= 100
-          ? `R${val.toFixed(0)}`
-          : `R${val.toFixed(1)}`;
-    return { y: yFor(val), label };
+    return { y: yFor(val), label: formatMoney(val, props.currency) };
   });
 });
 
@@ -99,8 +102,9 @@ const tripMarker = computed(() => {
   if (!pt) return null;
   return {
     x: xFor(pt.tick),
-    y: yFor(getProtected(pt)),
+    y: yFor(getProtectedUsd(pt)),
     tick: pt.tick,
+    protectedLabel: formatMoney(pt.protectedUsd, props.currency),
   };
 });
 
@@ -122,7 +126,7 @@ const xMid = computed(() => Math.round(maxTick.value / 2));
         </span>
         <span class="legend-item">
           <span class="swatch saved"></span>
-          Saved
+          Saved<template v-if="latestSavedLabel"> ({{ latestSavedLabel }})</template>
         </span>
       </div>
     </div>
@@ -178,7 +182,9 @@ const xMid = computed(() => Math.round(maxTick.value / 2));
           stroke-dasharray="3 3"
           opacity="0.85"
         />
-        <circle :cx="tripMarker.x" :cy="tripMarker.y" r="4.5" fill="#090c10" stroke="#f87171" stroke-width="2" />
+        <circle :cx="tripMarker.x" :cy="tripMarker.y" r="4.5" fill="#090c10" stroke="#f87171" stroke-width="2">
+          <title>Tripped at tick #{{ tripMarker.tick }} ({{ tripMarker.protectedLabel }})</title>
+        </circle>
         <text
           :x="Math.min(Math.max(tripMarker.x + 6, PAD.left + 4), W - PAD.right - 90)"
           :y="PAD.top + 10"

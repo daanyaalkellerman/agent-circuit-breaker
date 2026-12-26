@@ -1,3 +1,19 @@
+export type Currency = 'USD' | 'ZAR';
+
+export function formatMoney(usdAmount: number, currency: Currency): string {
+  const amount =
+    currency === 'ZAR' ? usdAmount * PRICING.usd_to_zar_snapshot : usdAmount;
+  const abs = Math.abs(amount);
+  const decimals = abs > 0 && abs < 0.01 ? 4 : 2;
+  const [intPart = '0', fracPart] = abs.toFixed(decimals).split('.');
+  const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const symbol = currency === 'ZAR' ? 'R' : '$';
+  const sign = amount < 0 ? '-' : '';
+  return fracPart !== undefined
+    ? `${sign}${symbol}${formattedInt}.${fracPart}`
+    : `${sign}${symbol}${formattedInt}`;
+}
+
 export interface ModelPricing {
   id: string;
   provider: string;
