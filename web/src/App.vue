@@ -235,6 +235,7 @@ function downloadPolicy() {
 <style scoped>
 .app-shell {
   min-height: 100vh;
+  width: 100%;
   box-sizing: border-box;
   max-width: 1160px;
   margin: 0 auto;
@@ -242,6 +243,7 @@ function downloadPolicy() {
   display: flex;
   flex-direction: column;
   gap: 1.15rem;
+  overflow-x: hidden;
   color: #f8fafc;
   background:
     radial-gradient(circle at 15% 0%, rgba(56, 189, 248, 0.08), transparent 40%),

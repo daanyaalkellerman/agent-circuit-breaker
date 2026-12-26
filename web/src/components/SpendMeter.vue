@@ -89,6 +89,7 @@ function fmt(usd: number, zar: number): string {
   gap: 0.85rem;
 }
 .card {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
