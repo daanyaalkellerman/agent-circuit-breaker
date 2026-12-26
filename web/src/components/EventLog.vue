@@ -57,54 +57,70 @@ const tripTickSet = computed(() => new Set(props.tripEvents.map((e) => e.tick)))
 
 <style scoped>
 .event-log {
-  padding: 0.9rem 1rem;
-  background: #12151c;
-  border: 1px solid #232834;
-  border-radius: 8px;
+  padding: 1rem 1.1rem;
+  background: rgba(18, 22, 31, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 12px;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+  min-width: 0;
 }
 .title {
-  margin: 0 0 0.65rem;
-  font-size: 0.9rem;
+  margin: 0 0 0.75rem;
+  font-size: 0.82rem;
+  font-weight: 600;
   color: #94a3b8;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
 }
 .table-wrap {
-  max-height: 280px;
+  max-height: 310px;
+  overflow-x: auto;
   overflow-y: auto;
-  border: 1px solid #1e2430;
-  border-radius: 6px;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 8px;
+  background: rgba(11, 14, 20, 0.75);
 }
 table {
   width: 100%;
+  min-width: 440px;
   border-collapse: collapse;
   font-size: 0.82rem;
   color: #cbd5e1;
 }
 th,
 td {
-  padding: 0.45rem 0.6rem;
+  padding: 0.55rem 0.7rem;
   text-align: left;
-  border-bottom: 1px solid #1e2430;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+  white-space: nowrap;
 }
 th {
   position: sticky;
   top: 0;
-  background: #0f131a;
+  z-index: 1;
+  background: #0f141e;
   color: #94a3b8;
   font-weight: 600;
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+tbody tr:hover {
+  background: rgba(148, 163, 184, 0.04);
 }
 .num {
   font-variant-numeric: tabular-nums;
 }
 tr.tripped {
-  background: rgba(239, 68, 68, 0.16);
+  background: rgba(239, 68, 68, 0.14);
   color: #fecaca;
   font-weight: 600;
 }
 .empty {
   text-align: center;
   color: #64748b;
-  padding: 1.25rem;
+  padding: 1.5rem;
 }
 </style>

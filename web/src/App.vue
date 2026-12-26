@@ -234,51 +234,82 @@ function downloadPolicy() {
 
 <style scoped>
 .app-shell {
-  max-width: 1120px;
+  min-height: 100vh;
+  box-sizing: border-box;
+  max-width: 1160px;
   margin: 0 auto;
-  padding: 1.25rem;
+  padding: 1.5rem 1.25rem 2.5rem;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 1.15rem;
   color: #f8fafc;
+  background:
+    radial-gradient(circle at 15% 0%, rgba(56, 189, 248, 0.08), transparent 40%),
+    radial-gradient(circle at 85% 10%, rgba(74, 222, 128, 0.06), transparent 35%);
 }
 .top-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.9rem;
+  padding-bottom: 0.25rem;
+}
+.brand {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
 }
 .brand h1 {
   margin: 0;
-  font-size: 1.35rem;
+  font-size: clamp(1.25rem, 2.5vw, 1.6rem);
   font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #f8fafc;
 }
 .subtitle {
   font-size: 0.85rem;
   color: #94a3b8;
 }
 .download-btn {
-  padding: 0.5rem 0.9rem;
+  padding: 0.55rem 1rem;
   font-size: 0.85rem;
   font-weight: 600;
-  color: #0b0f17;
-  background: #4ade80;
-  border: 1px solid #22c55e;
-  border-radius: 6px;
+  color: #052e16;
+  background: linear-gradient(135deg, #4ade80, #22c55e);
+  border: 1px solid rgba(74, 222, 128, 0.5);
+  border-radius: 8px;
   cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+  box-shadow: 0 2px 10px rgba(34, 197, 94, 0.2);
 }
 .download-btn:hover {
-  background: #86efac;
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(34, 197, 94, 0.3);
+}
+.download-btn:active {
+  transform: translateY(0);
 }
 .grid-two {
   display: grid;
-  grid-template-columns: 1fr 1.4fr;
-  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 1.15rem;
+  align-items: start;
 }
-@media (max-width: 820px) {
+@media (max-width: 860px) {
   .grid-two {
     grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .app-shell {
+    padding: 1rem 0.85rem 2rem;
+    gap: 0.9rem;
+  }
+  .download-btn {
+    width: 100%;
+    text-align: center;
   }
 }
 </style>

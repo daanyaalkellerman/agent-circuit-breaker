@@ -101,40 +101,72 @@ function setRule(key: keyof BreakerRules, raw: string) {
 
 <style scoped>
 .rules-panel {
-  padding: 0.9rem 1rem;
-  background: #12151c;
-  border: 1px solid #232834;
-  border-radius: 8px;
+  padding: 1rem 1.1rem;
+  background: rgba(18, 22, 31, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 12px;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
 }
 .title {
-  margin: 0 0 0.75rem;
-  font-size: 0.9rem;
+  margin: 0 0 0.85rem;
+  font-size: 0.82rem;
+  font-weight: 600;
   color: #94a3b8;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
 }
 .rule-list {
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 0.6rem;
 }
 .rule-row {
   display: grid;
-  grid-template-columns: auto 1fr 5.5rem;
+  grid-template-columns: auto minmax(0, 1fr) 5.25rem;
   align-items: center;
-  gap: 0.6rem;
-  font-size: 0.85rem;
+  gap: 0.7rem;
+  padding: 0.45rem 0.6rem;
+  background: rgba(11, 14, 20, 0.6);
+  border: 1px solid rgba(148, 163, 184, 0.08);
+  border-radius: 8px;
+  font-size: 0.84rem;
   color: #e2e8f0;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.rule-row:hover {
+  border-color: rgba(148, 163, 184, 0.2);
+  background: rgba(15, 20, 29, 0.85);
+}
+.rule-row input[type='checkbox'] {
+  width: 1rem;
+  height: 1rem;
+  accent-color: #38bdf8;
+  cursor: pointer;
+}
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .rule-row input[type='number'] {
-  padding: 0.25rem 0.4rem;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.35rem 0.5rem;
   background: #0b0e14;
   color: #f8fafc;
-  border: 1px solid #2d3546;
-  border-radius: 4px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 6px;
+  font-size: 0.84rem;
   font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.rule-row input[type='number']:focus {
+  outline: none;
+  border-color: #38bdf8;
 }
 .rule-row input[type='number']:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
 }
 </style>
