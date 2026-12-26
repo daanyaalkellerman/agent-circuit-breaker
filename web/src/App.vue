@@ -209,7 +209,6 @@ function downloadPolicy() {
       <div class="brand">
         <div class="title-line">
           <h1>Agent Circuit Breaker</h1>
-          <span class="badge">R0 Browser Simulator • No API Key</span>
         </div>
         <p class="subtitle">
           Emergency brake that blocks runaway AI loops before the API call fires
