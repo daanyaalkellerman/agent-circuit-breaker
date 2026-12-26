@@ -1,0 +1,61 @@
+{
+  "currency": "USD",
+  "usd_to_zar_snapshot": 17.72,
+  "updated_at": "2026-12-26",
+  "models": [
+    {
+      "id": "gemini-3.8-flash-2026",
+      "provider": "Google",
+      "input_per_1m": 0.75,
+      "output_per_1m": 3.75
+    },
+    {
+      "id": "gemini-3.8-flash-2027",
+      "provider": "Google",
+      "input_per_1m": 1.5,
+      "output_per_1m": 7.5
+    },
+    {
+      "id": "gemini-2.5-flash-lite",
+      "provider": "Google",
+      "input_per_1m": 0.1,
+      "output_per_1m": 0.4
+    },
+    {
+      "id": "gpt-6-luna",
+      "provider": "OpenAI",
+      "input_per_1m": 0.1,
+      "output_per_1m": 0.5
+    },
+    {
+      "id": "gpt-6.2-sol",
+      "provider": "OpenAI",
+      "input_per_1m": 2.0,
+      "output_per_1m": 10.0
+    },
+    {
+      "id": "gpt-6.3-astra",
+      "provider": "OpenAI",
+      "input_per_1m": 8.0,
+      "output_per_1m": 40.0
+    },
+    {
+      "id": "claude-haiku-5.5",
+      "provider": "Anthropic",
+      "input_per_1m": 0.1,
+      "output_per_1m": 0.5
+    },
+    {
+      "id": "claude-sonnet-5.6",
+      "provider": "Anthropic",
+      "input_per_1m": 2.0,
+      "output_per_1m": 10.0
+    },
+    {
+      "id": "claude-fable-5.2",
+      "provider": "Anthropic",
+      "input_per_1m": 8.0,
+      "output_per_1m": 40.0
+    }
+  ]
+}

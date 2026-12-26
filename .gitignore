@@ -1,0 +1,22 @@
+# Dependencies
+/proxy/vendor/
+/web/node_modules/
+
+# Build output
+/web/dist/
+/web/.vite/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# Logs & caches
+*.log
+.phpunit.result.cache
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
