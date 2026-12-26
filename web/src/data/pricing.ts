@@ -119,8 +119,8 @@ export const SCENARIOS: Scenario[] = [
     model_id: 'claude-fable-5.2',
     tick_template: {
       model_id: 'claude-fable-5.2',
-      input_tokens: 18000,
-      output_tokens: 4500,
+      input_tokens: 20000,
+      output_tokens: 2000,
       prompt_hash: 'loop-hash-fable-01',
       status_code: 200,
     },
