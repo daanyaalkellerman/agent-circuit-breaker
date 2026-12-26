@@ -3,9 +3,11 @@ import { computed, onUnmounted, ref, watch } from 'vue';
 import EventLog, { type TickLogRow } from './components/EventLog.vue';
 import RuleToggles, { type RuleToggleState } from './components/RuleToggles.vue';
 import ScenarioBar from './components/ScenarioBar.vue';
+import type { SpendPoint } from './components/SpendChart.vue';
 import SpendMeter from './components/SpendMeter.vue';
 import {
   PRICING,
+  SCENARIOS,
   type BreakerRules,
   type Scenario,
   type ScenarioId,
@@ -18,7 +20,7 @@ import {
   type SimulatorState,
 } from './engine/simulator';
 
-const scenarios: Scenario[] = (PRICING as { scenarios?: Scenario[] }).scenarios ?? [];
+const scenarios: Scenario[] = SCENARIOS;
 const activeScenarioId = ref<ScenarioId>(
   (scenarios[0]?.id ?? 'runaway_loop') as ScenarioId,
 );
@@ -44,6 +46,15 @@ const enabled = ref<RuleToggleState>({
 
 const simState = ref<SimulatorState>(createInitialState());
 const logRows = ref<TickLogRow[]>([]);
+const chartPoints = ref<SpendPoint[]>([]);
+
+const latestTripEvent = computed(() =>
+  simState.value.trip_events[simState.value.trip_events.length - 1],
+);
+
+const blockedCalls = computed(() =>
+  Math.max(0, simState.value.unguarded.calls - simState.value.protected.calls),
+);
 
 const effectiveRules = computed<BreakerRules>(() => ({
   max_identical_prompts: enabled.value.loop
@@ -73,6 +84,11 @@ function stopLoop() {
 }
 
 function buildTickForScenario(id: ScenarioId, tick: number): ScenarioTickTemplate {
+  const matched = scenarios.find((s) => s.id === id);
+  if (matched) {
+    return { ...matched.tick_template };
+  }
+
   const modelId = PRICING.models[0]?.id ?? 'gpt-4o';
   const key = String(id).toLowerCase();
   if (key.includes('error')) {
@@ -82,24 +98,6 @@ function buildTickForScenario(id: ScenarioId, tick: number): ScenarioTickTemplat
       output_tokens: 100,
       prompt_hash: `err-${tick}`,
       status_code: 500,
-    };
-  }
-  if (key.includes('token') || key.includes('spike') || key.includes('expensive')) {
-    return {
-      model_id: PRICING.models[PRICING.models.length - 1]?.id ?? modelId,
-      input_tokens: 25000,
-      output_tokens: 8000,
-      prompt_hash: `big-${tick}`,
-      status_code: 200,
-    };
-  }
-  if (key.includes('velocity') || key.includes('burst') || key.includes('rpm')) {
-    return {
-      model_id: modelId,
-      input_tokens: 2000,
-      output_tokens: 600,
-      prompt_hash: `vel-${tick}`,
-      status_code: 200,
     };
   }
   return {
@@ -112,6 +110,7 @@ function buildTickForScenario(id: ScenarioId, tick: number): ScenarioTickTemplat
 }
 
 function tickOnce() {
+  const prevTripped = simState.value.tripped;
   const tickInput = buildTickForScenario(activeScenarioId.value, simState.value.tick);
   const prevEventsCount = simState.value.trip_events.length;
   const next = stepSimulation(simState.value, tickInput, effectiveRules.value);
@@ -122,6 +121,14 @@ function tickOnce() {
       ? next.trip_events[next.trip_events.length - 1]
       : undefined;
 
+  chartPoints.value.push({
+    tick: next.tick,
+    unguardedUsd: next.unguarded.usd,
+    protectedUsd: next.protected.usd,
+    unguardedZar: next.unguarded.zar,
+    protectedZar: next.protected.zar,
+  });
+
   logRows.value.push({
     tick: next.tick,
     model_id: tickInput.model_id,
@@ -131,7 +138,8 @@ function tickOnce() {
       tickInput.input_tokens,
       tickInput.output_tokens,
     ),
-    tripped: next.tripped,
+    tripped: next.tripped && !prevTripped,
+    blocked: prevTripped,
     reason: newEvent?.reason,
   });
 }
@@ -165,14 +173,15 @@ function resetSimulation() {
   running.value = false;
   simState.value = createInitialState();
   logRows.value = [];
+  chartPoints.value = [];
 }
 
 function cycleSpeed() {
   speed.value = speed.value === 1 ? 2 : speed.value === 2 ? 4 : 1;
 }
 
-function toggleCurrency() {
-  currency.value = currency.value === 'USD' ? 'ZAR' : 'USD';
+function setCurrency(next: 'USD' | 'ZAR') {
+  currency.value = next;
 }
 
 function downloadPolicy() {
@@ -195,39 +204,67 @@ function downloadPolicy() {
 
 <template>
   <main class="app-shell">
-    <div class="top-row">
+    <header class="top-row">
       <div class="brand">
-        <h1>Agent Circuit Breaker</h1>
-        <span class="subtitle">Live Cost &amp; Loop Simulator</span>
+        <div class="title-line">
+          <h1>Agent Circuit Breaker</h1>
+          <span class="badge">R0 Browser Simulator • No API Key</span>
+        </div>
+        <p class="subtitle">
+          Emergency brake that blocks runaway AI loops before the API call fires
+        </p>
       </div>
       <button type="button" class="download-btn" @click="downloadPolicy">
         Download breaker-policy.json
       </button>
-    </div>
+    </header>
 
-    <ScenarioBar
-      :scenarios="scenarios"
-      :active-scenario-id="activeScenarioId"
-      :running="running"
-      :speed="speed"
-      @select="selectScenario"
-      @toggle-run="toggleRun"
-      @reset="resetSimulation"
-      @cycle-speed="cycleSpeed"
-    />
+    <div class="layout">
+      <div class="main-col">
+        <ScenarioBar
+          :scenarios="scenarios"
+          :active-scenario-id="activeScenarioId"
+          :running="running"
+          :speed="speed"
+          @select="selectScenario"
+          @toggle-run="toggleRun"
+          @reset="resetSimulation"
+          @cycle-speed="cycleSpeed"
+        />
 
-    <SpendMeter
-      :unguarded="simState.unguarded"
-      :protected-totals="simState.protected"
-      :saved-usd="simState.saved_usd"
-      :saved-zar="simState.saved_zar"
-      :currency="currency"
-      @toggle-currency="toggleCurrency"
-    />
+        <div v-if="simState.tripped && latestTripEvent" class="trip-banner" role="alert">
+          <div class="trip-banner-left">
+            <span class="trip-dot"></span>
+            <div>
+              <strong>Circuit breaker tripped</strong>
+              <span class="trip-meta">
+                Rule <code class="mono">{{ latestTripEvent.reason }}</code> fired at tick
+                <code class="mono">#{{ latestTripEvent.tick }}</code>
+              </span>
+            </div>
+          </div>
+          <span class="trip-blocked mono">{{ blockedCalls }} calls blocked</span>
+        </div>
 
-    <div class="grid-two">
-      <RuleToggles v-model:rules="rules" v-model:enabled="enabled" />
-      <EventLog :rows="logRows" :trip-events="simState.trip_events" />
+        <SpendMeter
+          :unguarded="simState.unguarded"
+          :protected-totals="simState.protected"
+          :saved-usd="simState.saved_usd"
+          :saved-zar="simState.saved_zar"
+          :currency="currency"
+          :tripped="simState.tripped"
+          :trip-event="latestTripEvent"
+          :blocked-calls="blockedCalls"
+          :chart-points="chartPoints"
+          @set-currency="setCurrency"
+        />
+
+        <EventLog :rows="logRows" :trip-events="simState.trip_events" />
+      </div>
+
+      <div class="side-col">
+        <RuleToggles v-model:rules="rules" v-model:enabled="enabled" />
+      </div>
     </div>
   </main>
 </template>
@@ -235,19 +272,12 @@ function downloadPolicy() {
 <style scoped>
 .app-shell {
   min-height: 100vh;
-  width: 100%;
-  box-sizing: border-box;
-  max-width: 1160px;
+  max-width: 1280px;
   margin: 0 auto;
   padding: 1.5rem 1.25rem 2.5rem;
   display: flex;
   flex-direction: column;
   gap: 1.15rem;
-  overflow-x: hidden;
-  color: #f8fafc;
-  background:
-    radial-gradient(circle at 15% 0%, rgba(56, 189, 248, 0.08), transparent 40%),
-    radial-gradient(circle at 85% 10%, rgba(74, 222, 128, 0.06), transparent 35%);
 }
 .top-row {
   display: flex;
@@ -255,59 +285,140 @@ function downloadPolicy() {
   align-items: center;
   justify-content: space-between;
   gap: 0.9rem;
-  padding-bottom: 0.25rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
 }
 .brand {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.28rem;
+  min-width: 0;
+}
+.title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
 }
 .brand h1 {
   margin: 0;
-  font-size: clamp(1.25rem, 2.5vw, 1.6rem);
+  font-size: clamp(1.25rem, 2.2vw, 1.5rem);
   font-weight: 700;
-  letter-spacing: -0.02em;
-  color: #f8fafc;
+  letter-spacing: -0.025em;
+  color: var(--text-strong);
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.55rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  white-space: nowrap;
 }
 .subtitle {
-  font-size: 0.85rem;
-  color: #94a3b8;
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-muted);
 }
 .download-btn {
-  padding: 0.55rem 1rem;
-  font-size: 0.85rem;
+  padding: 0.5rem 0.9rem;
+  font-size: 0.8rem;
   font-weight: 600;
-  color: #052e16;
-  background: linear-gradient(135deg, #4ade80, #22c55e);
-  border: 1px solid rgba(74, 222, 128, 0.5);
-  border-radius: 8px;
+  color: var(--accent);
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-border);
+  border-radius: 7px;
   cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
-  box-shadow: 0 2px 10px rgba(34, 197, 94, 0.2);
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 .download-btn:hover {
-  filter: brightness(1.08);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 14px rgba(34, 197, 94, 0.3);
+  color: var(--text-strong);
+  background: rgba(56, 189, 248, 0.2);
+  border-color: var(--accent);
 }
-.download-btn:active {
-  transform: translateY(0);
-}
-.grid-two {
+.layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-  gap: 1.15rem;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 1rem;
   align-items: start;
 }
-@media (max-width: 860px) {
-  .grid-two {
+.main-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.side-col {
+  min-width: 0;
+  position: sticky;
+  top: 1rem;
+}
+.trip-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.65rem 0.9rem;
+  background: var(--coral-bg);
+  border: 1px solid var(--coral-border);
+  border-radius: 8px;
+  color: #fecaca;
+  font-size: 0.82rem;
+}
+.trip-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.trip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--coral);
+  box-shadow: 0 0 8px var(--coral);
+  flex-shrink: 0;
+}
+.trip-banner strong {
+  color: var(--text-strong);
+  margin-right: 0.5rem;
+}
+.trip-meta {
+  color: #fecaca;
+}
+.trip-meta code {
+  padding: 0.08rem 0.35rem;
+  background: rgba(9, 12, 16, 0.55);
+  border: 1px solid rgba(248, 113, 113, 0.28);
+  border-radius: 4px;
+  color: var(--coral);
+  font-size: 0.74rem;
+}
+.trip-blocked {
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--coral);
+  background: rgba(9, 12, 16, 0.55);
+  border: 1px solid rgba(248, 113, 113, 0.3);
+}
+@media (max-width: 960px) {
+  .layout {
     grid-template-columns: 1fr;
+  }
+  .side-col {
+    position: static;
   }
 }
 @media (max-width: 600px) {
   .app-shell {
     padding: 1rem 0.85rem 2rem;
-    gap: 0.9rem;
   }
   .download-btn {
     width: 100%;

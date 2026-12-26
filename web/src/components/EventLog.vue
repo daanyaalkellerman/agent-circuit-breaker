@@ -8,6 +8,7 @@ export interface TickLogRow {
   status_code: number;
   call_usd: number;
   tripped?: boolean;
+  blocked?: boolean;
   reason?: string;
 }
 
@@ -18,19 +19,43 @@ const props = defineProps<{
 
 const visibleRows = computed(() => props.rows.slice(-40));
 const tripTickSet = computed(() => new Set(props.tripEvents.map((e) => e.tick)));
+
+function isTripRow(row: TickLogRow): boolean {
+  return Boolean(row.reason) || tripTickSet.value.has(row.tick);
+}
+
+function isBlockedRow(row: TickLogRow): boolean {
+  return !isTripRow(row) && Boolean(row.blocked || row.tripped);
+}
+
+function badgeLabel(row: TickLogRow): string {
+  if (isTripRow(row)) return 'TRIPPED';
+  if (isBlockedRow(row)) return 'BLOCKED';
+  return 'OK';
+}
+
+function badgeClass(row: TickLogRow): string {
+  if (isTripRow(row)) return 'badge-tripped';
+  if (isBlockedRow(row)) return 'badge-blocked';
+  return 'badge-ok';
+}
 </script>
 
 <template>
   <section class="event-log">
-    <h2 class="title">Event Log (Last 40 Ticks)</h2>
+    <div class="log-header">
+      <h2 class="title">Event Log</h2>
+      <span class="meta mono">Last 40 ticks • {{ rows.length }} total</span>
+    </div>
+
     <div class="table-wrap">
       <table>
         <thead>
           <tr>
             <th>Tick</th>
             <th>Model</th>
-            <th>Status</th>
-            <th>Cost</th>
+            <th>HTTP</th>
+            <th class="right">Cost</th>
             <th>State</th>
           </tr>
         </thead>
@@ -38,24 +63,37 @@ const tripTickSet = computed(() => new Set(props.tripEvents.map((e) => e.tick)))
           <tr
             v-for="row in visibleRows"
             :key="row.tick"
-            :class="{ tripped: row.tripped || tripTickSet.has(row.tick) }"
+            :class="{
+              'row-trip': isTripRow(row),
+              'row-blocked': isBlockedRow(row),
+            }"
           >
-            <td class="num">#{{ row.tick }}</td>
-            <td class="model-cell">{{ row.model_id }}</td>
-            <td class="num">{{ row.status_code }}</td>
-            <td class="num">${{ row.call_usd.toFixed(4) }}</td>
+            <td class="mono tick-cell">#{{ row.tick }}</td>
+            <td class="mono model-cell" :title="row.model_id">{{ row.model_id }}</td>
+            <td
+              class="mono status-num"
+              :class="row.status_code >= 400 ? 'http-err' : 'http-ok'"
+            >
+              {{ row.status_code }}
+            </td>
+            <td class="mono right cost-cell">
+              <template v-if="isTripRow(row) || isBlockedRow(row)">
+                <span class="avoided">${{ row.call_usd.toFixed(4) }}</span>
+                <span class="billed">$0.00</span>
+              </template>
+              <template v-else>
+                ${{ row.call_usd.toFixed(4) }}
+              </template>
+            </td>
             <td class="state-cell">
-              <span
-                class="status-badge"
-                :class="row.tripped || tripTickSet.has(row.tick) ? 'badge-tripped' : 'badge-ok'"
-              >
-                {{ row.tripped || tripTickSet.has(row.tick) ? 'TRIPPED' : 'OK' }}
+              <span class="status-badge" :class="badgeClass(row)">
+                {{ badgeLabel(row) }}
               </span>
-              <span v-if="row.reason" class="reason-text">{{ row.reason }}</span>
+              <span v-if="row.reason" class="reason-text mono">{{ row.reason }}</span>
             </td>
           </tr>
           <tr v-if="visibleRows.length === 0">
-            <td colspan="5" class="empty">No ticks recorded yet.</td>
+            <td colspan="5" class="empty">No ticks recorded yet. Press Run to start simulation.</td>
           </tr>
         </tbody>
       </table>
@@ -65,108 +103,148 @@ const tripTickSet = computed(() => new Set(props.tripEvents.map((e) => e.tick)))
 
 <style scoped>
 .event-log {
-  padding: 1rem 1.1rem;
-  background: rgba(18, 22, 31, 0.85);
-  border: 1px solid rgba(148, 163, 184, 0.14);
-  border-radius: 12px;
-  backdrop-filter: blur(8px);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
   min-width: 0;
 }
+.log-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.7rem;
+}
 .title {
-  margin: 0 0 0.75rem;
-  font-size: 0.82rem;
+  margin: 0;
+  font-size: 0.72rem;
   font-weight: 600;
-  color: #94a3b8;
+  color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
+.meta {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
 .table-wrap {
   width: 100%;
-  max-height: 310px;
-  overflow-x: auto;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  border: 1px solid rgba(148, 163, 184, 0.12);
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid var(--border);
   border-radius: 8px;
-  background: rgba(11, 14, 20, 0.75);
+  background: var(--surface-2);
 }
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.82rem;
-  color: #cbd5e1;
+  font-size: 0.78rem;
+  color: var(--text);
 }
 th,
 td {
-  padding: 0.55rem 0.65rem;
+  padding: 0.5rem 0.65rem;
   text-align: left;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.08);
-  vertical-align: top;
+  border-bottom: 1px solid #1a212c;
+  vertical-align: middle;
 }
 th {
   position: sticky;
   top: 0;
-  z-index: 1;
-  background: #0f141e;
-  color: #94a3b8;
+  z-index: 2;
+  background: #0f141b;
+  color: var(--text-muted);
   font-weight: 600;
-  font-size: 0.76rem;
+  font-size: 0.68rem;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.right {
+  text-align: right;
+}
+.tick-cell {
+  color: var(--text-muted);
   white-space: nowrap;
 }
 .model-cell {
-  max-width: 130px;
+  max-width: 160px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--text-strong);
+}
+.status-num {
+  white-space: nowrap;
+}
+.http-ok {
+  color: var(--text-muted);
+}
+.http-err {
+  color: var(--amber);
+}
+.cost-cell {
+  white-space: nowrap;
+}
+.avoided {
+  color: var(--text-muted);
+  text-decoration: line-through;
+  margin-right: 0.4rem;
+  font-size: 0.72rem;
+}
+.billed {
+  color: var(--emerald);
+  font-weight: 600;
 }
 .state-cell {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem;
-  min-width: 110px;
-  white-space: normal;
-  word-break: break-word;
+  white-space: nowrap;
 }
 .status-badge {
   display: inline-block;
-  padding: 0.12rem 0.45rem;
+  padding: 0.1rem 0.45rem;
   border-radius: 999px;
-  font-size: 0.7rem;
+  font-size: 0.66rem;
   font-weight: 700;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
 }
 .badge-ok {
-  background: rgba(34, 197, 94, 0.16);
-  color: #4ade80;
-  border: 1px solid rgba(74, 222, 128, 0.3);
+  background: var(--emerald-bg);
+  color: var(--emerald);
+  border: 1px solid var(--emerald-border);
 }
 .badge-tripped {
-  background: rgba(239, 68, 68, 0.22);
-  color: #fca5a5;
-  border: 1px solid rgba(248, 113, 113, 0.35);
+  background: rgba(248, 113, 113, 0.2);
+  color: #fecaca;
+  border: 1px solid var(--coral-border);
+}
+.badge-blocked {
+  background: var(--amber-bg);
+  color: #fde68a;
+  border: 1px solid var(--amber-border);
 }
 .reason-text {
-  font-size: 0.78rem;
-  color: #fecaca;
+  font-size: 0.68rem;
+  color: var(--coral);
 }
 tbody tr:hover {
-  background: rgba(148, 163, 184, 0.04);
+  background: rgba(255, 255, 255, 0.02);
 }
-.num {
-  font-variant-numeric: tabular-nums;
+tr.row-trip {
+  background: rgba(248, 113, 113, 0.11);
+  box-shadow: inset 3px 0 0 var(--coral);
 }
-tr.tripped {
-  background: rgba(239, 68, 68, 0.14);
-  color: #fecaca;
-  font-weight: 600;
+tr.row-blocked {
+  opacity: 0.82;
 }
 .empty {
   text-align: center;
-  color: #64748b;
-  padding: 1.5rem;
+  color: var(--text-muted);
+  padding: 1.75rem 1rem;
 }
 </style>
